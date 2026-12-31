@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Synaptiq: misconception detector</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.25.6/babel.min.js"></script>
+<style>
+:root{--bg:#fff;--fg:#000;--mut:#5c5c66;--line:#e6e6ea;--card:#fff;--a:#d6246e;--b:#087f6d}
+:root[data-theme=dark]{--bg:#000;--fg:#fff;--mut:#a0a0aa;--line:#242428;--card:#000;--a:#ff4d95;--b:#2ee6c5}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:Sora,system-ui,sans-serif;line-height:1.1;margin:0 0 12px}h1{font-size:clamp(2rem,7vw,3.4rem)}
+header{position:fixed;inset:0 0 auto;z-index:30;display:flex;gap:10px;align-items:center;padding:12px 16px;background:var(--bg);border-bottom:1px solid var(--line)}
+header b{margin-right:auto;font:800 1.3rem Sora,sans-serif}
+main{max-width:760px;margin:auto;padding:92px 16px 110px}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+.btn{background:var(--fg);color:var(--bg);border:0;border-radius:99px;padding:10px 20px;font-weight:600}
+.btn.alt{background:none;color:var(--fg);border:1px solid var(--line)}.btn:disabled{opacity:.5}
+input,textarea,select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px;margin:4px 0 12px}
+.card{border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0;background:var(--card)}
+.mis{border-left:5px solid var(--a)}.fix{border-left:5px solid var(--b)}.mut{color:var(--mut)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar{height:10px;border-radius:9px;background:var(--line);overflow:hidden;margin:4px 0 12px}.bar i{display:block;height:100%;background:var(--a)}
+.ic{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:none;position:relative;flex:none}
+.ham span{position:absolute;left:12px;width:18px;height:2px;background:var(--fg);transition:.5s cubic-bezier(.7,-.6,.3,1.6)}
+.ham span:nth-child(1){top:15px}.ham span:nth-child(2){top:21px}.ham span:nth-child(3){top:27px}
+.ham{transition:transform .5s,box-shadow .5s}.ham.on{transform:rotate(180deg);box-shadow:0 0 0 3px var(--a),0 0 22px var(--a)}
+.ham.on span:nth-child(1){top:21px;transform:rotate(45deg)}.ham.on span:nth-child(2){opacity:0;transform:scaleX(0)}.ham.on span:nth-child(3){top:21px;transform:rotate(-45deg)}
+nav{position:fixed;inset:0;z-index:20;background:var(--bg);padding:90px 24px;overflow:auto;clip-path:circle(0 at calc(100% - 38px) 34px);visibility:hidden;transition:clip-path .7s,visibility .7s}
+nav.on{clip-path:circle(160% at calc(100% - 38px) 34px);visibility:visible}
+nav button{display:block;width:100%;max-width:700px;margin:auto;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:13px 0;font:600 1.4rem Sora,sans-serif;opacity:0;transform:translateX(40px);transition:.4s}
+nav.on button{opacity:1;transform:none}nav button[aria-current=page]{color:var(--a)}
+.fab{position:fixed;right:18px;bottom:18px;z-index:15;width:62px;height:62px;border-radius:50%;border:0;color:#fff;font-size:26px;background:conic-gradient(from 40deg,#d6246e,#6a3df0,#087f6d,#d6246e);box-shadow:0 6px 24px #d6246e66}
+.chat{position:fixed;right:12px;bottom:90px;z-index:16;width:min(370px,calc(100% - 24px));height:min(480px,65vh);display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--line);border-radius:20px;padding:14px;box-shadow:0 12px 48px #0004}
+.msgs{flex:1;overflow:auto}.msg{white-space:pre-wrap;padding:9px 12px;border-radius:14px;border:1px solid var(--line);margin:6px 0}.me{background:var(--fg);color:var(--bg);margin-left:40px}
+.flip{width:100%;min-height:190px;font-size:1.2rem;text-align:center;animation:in .5s}@keyframes in{from{transform:rotateY(90deg)}}
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+
+:root{--bg:#fff;--card:#fff;--soft:#f6f6f8;--shadow:0 1px 2px #0000000d,0 12px 32px -16px #00000026;--a:#5b3df5;--b:#0a8f74}
+:root[data-theme=dark]{--bg:#000;--card:#0c0c0e;--soft:#141417;--shadow:inset 0 1px 0 #ffffff0d;--a:#8b74ff;--b:#2ee6c5}
+body{letter-spacing:-.005em}h1{font-size:clamp(1.8rem,5vw,2.6rem);letter-spacing:-.035em}h3{font-size:1.02rem}
+header{background:color-mix(in srgb,var(--bg) 80%,transparent);backdrop-filter:blur(14px);padding:10px max(16px,calc(50% - 540px))}
+header b{display:flex;align-items:center;gap:10px;font-size:1.15rem}
+.logo{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(135deg,#5b3df5,#0a8f74);color:#fff}
+main{max-width:1080px}.card{box-shadow:var(--shadow);padding:22px}.mis,.fix{border-left-width:1px;border-top:3px solid var(--a)}.fix{border-top-color:var(--b)}
+label{display:block;font-size:.85rem;font-weight:600}input,textarea,select{background:var(--soft);font-weight:400;font-size:1rem;margin-top:6px}
+input:focus,textarea:focus,select:focus{border-color:var(--a);box-shadow:0 0 0 3px color-mix(in srgb,var(--a) 25%,transparent);outline:0}
+input[type=range]{padding:0;accent-color:var(--a)}
+.btn{background:var(--a);color:#fff;border-radius:12px}:root[data-theme=dark] .btn{color:#000}
+.btn.alt,:root[data-theme=dark] .btn.alt{background:var(--soft);color:var(--fg)}.ic{border-radius:12px}
+.bar i{background:linear-gradient(90deg,var(--a),var(--b));transition:width .8s}
+.hero{margin-bottom:8px}.hero p{color:var(--mut);max-width:56ch;margin:0}
+.cols{display:grid;gap:18px;align-items:start}@media(min-width:860px){.cols{grid-template-columns:1.1fr .9fr}}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}.stats div{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:12px 14px;color:var(--mut);font-size:.8rem}.stats b{display:block;font:700 1.5rem Sora,sans-serif;color:var(--fg)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;max-width:760px;margin:auto}
+nav .grid button{display:flex;gap:14px;align-items:center;margin:0;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--card);box-shadow:var(--shadow);font-size:1rem}
+nav .grid button[aria-current=page]{border-color:var(--a)}
+svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.chat{box-shadow:var(--shadow),0 20px 60px #0005}.fab{box-shadow:0 8px 28px #5b3df566;background:linear-gradient(135deg,#5b3df5,#0a8f74)}
+
+:root{--a:#1f4fbf;--b:#1f4fbf;--shadow:0 1px 2px #0000000f}
+:root[data-theme=dark]{--a:#7ea2f0;--b:#7ea2f0;--shadow:none}
+.logo,.fab{background:var(--fg);color:var(--bg);box-shadow:none}
+.fab{display:grid;place-items:center}.fab svg{width:26px;height:26px}
+.ic{display:grid;place-items:center}.ham{display:block}.ham.on{box-shadow:none;border-color:var(--fg)}
+.bar{height:6px}.bar i{background:var(--a)}
+.card,.mis,.fix{border-top-width:1px;border-top-color:var(--line);border-radius:12px}
+.mis{border-left:3px solid var(--a)}
+.btn,:root[data-theme=dark] .btn{background:var(--fg);color:var(--bg);border-radius:10px}
+.btn.alt,:root[data-theme=dark] .btn.alt{background:var(--bg);color:var(--fg)}
+
+.hero{padding:12px 0 4px}.hero h1{max-width:18ch;margin-bottom:14px}.hero p{font-size:1.05rem}
+.stats{gap:0;margin:24px 0 4px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.stats div{background:var(--bg);border:0;border-radius:0;padding:16px}.stats div+div{border-left:1px solid var(--line)}
+.card h3{padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:16px}
+input,textarea,select{padding:13px 14px;border-radius:10px;margin-bottom:18px;transition:border-color .2s,box-shadow .2s}textarea{resize:vertical}
+.btn{min-height:44px;transition:opacity .2s,transform .1s}.btn:hover:not(:disabled){opacity:.85}.btn:active{transform:scale(.98)}
+.cols .card>div>.btn{width:100%}
+.empty{display:grid;justify-items:center;text-align:center;gap:6px;padding:32px 8px;color:var(--mut)}.empty svg{width:40px;height:40px;stroke-width:1.3}
+.empty ol{text-align:left;padding-left:20px;margin:10px 0 0}
+@media(min-width:860px){.cols>div{position:sticky;top:80px}}
+@media(max-width:500px){.stats div{padding:12px 10px;font-size:.72rem}.card{padding:18px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useRef}=React;
+function useStore(k,init){const [v,set]=useState(()=>{try{return JSON.parse(localStorage.getItem(k))??init}catch{return init}});
+useEffect(()=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}},[k,v]);return [v,set]}
+
+async function groq(cfg,messages,json){
+ if(!cfg.key) throw new Error('Add your Groq API key in Settings (menu, top right).');
+ const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+cfg.key},
+  body:JSON.stringify({model:cfg.model,messages,reasoning_effort:'low',include_reasoning:false,...(json&&{response_format:{type:'json_object'}})})});
+ const d=await r.json().catch(()=>({}));
+ if(!r.ok) throw new Error(d.error?.message||'Groq request failed ('+r.status+').');
+ const t=d.choices[0].message.content; return json?JSON.parse(t):t;
+}
+const ask=(cfg,p,json=true)=>groq(cfg,[{role:'system',content:'You are a careful tutor. Use plain text in '+cfg.lang+'.'+(json?' Reply with JSON only, keys in English.':'')},{role:'user',content:p}],json);
+
+function useTask(){const [busy,setB]=useState(false),[err,setE]=useState('');
+ const run=async f=>{setB(true);setE('');try{await f()}catch(e){setE(e.message)}setB(false)};return {busy,err,run}}
+const Go=({t,onClick,children,off})=><div><button className="btn" disabled={t.busy||off} onClick={onClick}>{t.busy?'Thinking…':children}</button>{t.err&&<p role="alert" style={{color:'var(--a)'}}>{t.err}</p>}</div>;
+const Card=({title,kind='',children})=><section className={'card '+kind}>{title&&<h3>{title}</h3>}{children}</section>;
+const Field=({label,area,...p})=><label>{label}{area?<textarea rows="3" {...p}/>:<input {...p}/>}</label>;
+const Meter=({label,value,max=100})=><div>{label}<div className="bar"><i style={{width:Math.min(100,value/max*100)+'%'}}/></div></div>;
+const Empty=()=><Card title="Nothing here yet"><p className="mut">Diagnose an answer first and it will show up here.</p></Card>;
+
+function Diagnose({cfg,log,add}){
+ const [s,setS]=useState({topic:'',q:'',a:'',why:'',sure:50}),[res,setR]=useState(null),t=useTask();
+ const up=k=>e=>setS({...s,[k]:e.target.value});
+ const go=()=>t.run(async()=>{setR(null);
+  const r=await ask(cfg,`Diagnose this student answer. Topic: ${s.topic}\nQuestion: ${s.q}\nAnswer: ${s.a}\nReasoning: ${s.why||'not given'}\nConfidence: ${s.sure}%\nJSON: {"correct":bool,"score":0-100,"misconception":"short name, empty if none","evidence":"","explanation":"personalised","analogy":"","steps":["next actions"],"followup":"a question that tests the same idea"}`);
+  setR(r);add({...r,topic:s.topic,q:s.q,sure:+s.sure,date:new Date().toLocaleDateString(),id:Date.now()})});
+ const right=log.filter(l=>l.correct).length;
+ return <><div className="hero"><h1>Find the idea behind the wrong answer</h1><p>Enter a question, your answer and your reasoning. Synaptiq pinpoints the misunderstanding and explains how to fix it.</p></div>
+  <div className="stats"><div><b>{log.length}</b>Answers analysed</div><div><b>{log.length-right}</b>Misconceptions found</div><div><b>{log.length?Math.round(right/log.length*100)+'%':'–'}</b>Accuracy</div></div>
+  <div className="cols"><Card title="Your answer"><Field label="Topic" placeholder="Subject or chapter" value={s.topic} onChange={up('topic')}/><Field label="Question" area placeholder="Type or paste the question" value={s.q} onChange={up('q')}/><Field label="Your answer" value={s.a} onChange={up('a')}/><Field label="Your reasoning" area placeholder="Why do you think so?" value={s.why} onChange={up('why')}/>
+  <Field label={'Confidence: '+s.sure+'%'} type="range" value={s.sure} onChange={up('sure')}/>
+  <Go t={t} onClick={go} off={!s.q||!s.a}>Diagnose answer</Go></Card>
+  <div>{!res&&<Card title="Diagnosis"><div className="empty"><Icon d={ICONS[0]}/><b>{t.busy?'Analysing your reasoning…':'No diagnosis yet'}</b><ol><li>Enter the question and your answer</li><li>Explain your reasoning</li><li>Get the misconception and a fix</li></ol></div></Card>}
+  {res&&<><Card kind={res.correct?'fix':'mis'} title={res.correct?'Correct':res.misconception||'Not quite'}><p>{res.evidence}</p><Meter label={'Understanding '+res.score+'%'} value={res.score}/>{!res.correct&&s.sure>70&&<p>You were very sure, so this belief is worth fixing first.</p>}</Card>
+  <Card kind="fix" title="Explanation for you"><p>{res.explanation}</p><p className="mut">{res.analogy}</p><ul>{res.steps?.map((x,i)=><li key={i}>{x}</li>)}</ul></Card>
+  <Card title="Try this next"><p>{res.followup}</p><button className="btn alt" onClick={()=>{setS({...s,q:res.followup,a:'',why:''});setR(null);scrollTo(0,0)}}>Answer it</button></Card></>}</div></div></>;
+}
+
+function Dashboard({log}){
+ if(!log.length) return <><h1>Dashboard</h1><Empty/></>;
+ const topics=[...new Set(log.map(l=>l.topic))],avg=a=>Math.round(a.reduce((n,l)=>n+(+l.score||0),0)/a.length);
+ return <><h1>Dashboard</h1><Card title={log.length+' answers, '+log.filter(l=>l.correct).length+' correct'}><Meter label={'Average understanding '+avg(log)+'%'} value={avg(log)}/></Card>
+ <Card title="Mastery by topic">{topics.map(x=>{const v=avg(log.filter(l=>l.topic===x));return <Meter key={x} label={x+' '+v+'%'} value={v}/>})}</Card>
+ <Card title="Confidently wrong" kind="mis">{log.filter(l=>!l.correct&&l.sure>70).map(l=><p key={l.id}>{l.misconception}</p>)}</Card>
+ <Card title="Badges"><p>{['First trace',log.length>=5&&'Five answers',log.some(l=>l.correct)&&'First correct',topics.length>=3&&'Explorer'].filter(Boolean).join(', ')}</p></Card></>;
+}
+
+function Journal({log,setLog}){
+ const [f,setF]=useState('');
+ const save=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([log.map(l=>`${l.date} | ${l.topic}\n${l.q}\n${l.misconception||'Correct'}: ${l.explanation}\n`).join('\n')],{type:'text/plain'}));a.download='synaptiq-report.txt';a.click()};
+ return <><h1>Misconception journal</h1><Field label="Search" value={f} onChange={e=>setF(e.target.value)}/>
+ <div className="row"><button className="btn" onClick={save} disabled={!log.length}>Download report</button></div>
+ {!log.length&&<Empty/>}{log.filter(l=>JSON.stringify(l).toLowerCase().includes(f.toLowerCase())).map(l=><Card key={l.id} kind={l.correct?'fix':'mis'} title={l.misconception||'Correct'}><p className="mut">{l.topic}, {l.date}</p><p>{l.q}</p><button className="btn alt" onClick={()=>setLog(log.filter(x=>x.id!==l.id))}>Delete</button></Card>)}</>;
+}
+
+function Plan({cfg,log}){
+ const [p,setP]=useStore('mt-plan',null),t=useTask(),weak=log.filter(l=>!l.correct).map(l=>l.topic+': '+l.misconception).slice(0,10);
+ return <><h1>Learning path</h1>{!weak.length?<Empty/>:<Go t={t} onClick={()=>t.run(async()=>setP(await ask(cfg,`Make a 5-day plan fixing: ${weak.join('; ')}. JSON: {"days":[{"title":"","tasks":[""]}]}`)))}>Build my 5-day plan</Go>}
+ {p?.days?.map((d,i)=><Card key={i} title={'Day '+(i+1)+': '+d.title}>{d.tasks.map(x=><label key={x} style={{display:'block'}}><input type="checkbox" style={{width:'auto',marginRight:8}}/>{x}</label>)}</Card>)}</>;
+}
+
+function Quiz({cfg}){
+ const [topic,setT]=useState(''),[qs,setQ]=useState([]),[pick,setP]=useState({}),t=useTask();
+ return <><h1>Quiz generator</h1><Field label="Topic" value={topic} onChange={e=>setT(e.target.value)}/>
+ <Go t={t} off={!topic} onClick={()=>t.run(async()=>{const r=await ask(cfg,`5 multiple-choice questions on ${topic}. Each wrong option reflects a real misconception. JSON: {"questions":[{"q":"","options":[""],"answer":0,"why":["what choosing each option reveals"]}]}`);setP({});setQ(r.questions)})}>Make quiz</Go>
+ {qs.map((x,i)=><Card key={x.q} title={x.q}>{x.options.map((o,j)=><p key={j}><button className="btn alt" style={pick[i]!==undefined&&(j===x.answer?{borderColor:'var(--b)',borderWidth:3}:pick[i]===j?{borderColor:'var(--a)',borderWidth:3}:{})||{}} onClick={()=>pick[i]===undefined&&setP({...pick,[i]:j})}>{o}</button></p>)}{pick[i]!==undefined&&<p>{x.why?.[pick[i]]}</p>}</Card>)}</>;
+}
+
+function Flash({log}){
+ const [i,setI]=useState(0),[back,setB]=useState(false),d=log.filter(l=>!l.correct);
+ if(!d.length) return <><h1>Flashcards</h1><Empty/></>;
+ const c=d[i%d.length];
+ return <><h1>Flashcards</h1><button key={i+''+back} className="card flip" onClick={()=>setB(!back)}>{back?c.explanation:c.q}</button><p className="mut">Tap the card to flip it.</p><button className="btn" onClick={()=>{setI(i+1);setB(false)}}>Next card</button></>;
+}
+
+function Teach({cfg}){
+ const [c,setC]=useState(''),[x,setX]=useState(''),[r,setR]=useState(null),t=useTask();
+ return <><h1>Explain it back</h1><p>Teach the idea in your own words and find the gaps.</p><Field label="Concept" value={c} onChange={e=>setC(e.target.value)}/><Field label="Your explanation" area value={x} onChange={e=>setX(e.target.value)}/>
+ <Go t={t} off={!c||!x} onClick={()=>t.run(async()=>setR(await ask(cfg,`Concept: ${c}\nStudent explanation: ${x}\nJSON: {"score":0-100,"right":"","gaps":""}`)))}>Check my explanation</Go>
+ {r&&<Card kind="fix"><Meter label={'Clarity '+r.score+'%'} value={r.score}/><p>{r.right}</p><p>{r.gaps}</p></Card>}</>;
+}
+
+function Timer(){
+ const [s,setS]=useState(1500),[on,setOn]=useState(false);
+ useEffect(()=>{if(!on||!s)return;const id=setTimeout(()=>setS(s-1),1000);return()=>clearTimeout(id)},[on,s]);
+ return <><h1>Focus timer</h1><Card><h1>{Math.floor(s/60)}:{String(s%60).padStart(2,'0')}</h1><Meter value={1500-s} max={1500}/><div className="row"><button className="btn" onClick={()=>setOn(!on)}>{on?'Pause':'Start'}</button><button className="btn alt" onClick={()=>{setOn(false);setS(1500)}}>Reset</button></div></Card><p className="mut">The timer resets if you leave this page.</p></>;
+}
+
+function Settings({cfg,setCfg,setLog}){
+ const up=k=>e=>setCfg({...cfg,[k]:e.target.value}),[sure,setSure]=useState(false);
+ return <><h1>Settings</h1><Card title="Groq connection"><Field label="API key (from console.groq.com)" type="password" value={cfg.key} onChange={up('key')}/>
+ <label>Model<select value={cfg.model} onChange={up('model')}><option>openai/gpt-oss-120b</option><option>openai/gpt-oss-20b</option></select></label>
+ <Field label="Reply language" value={cfg.lang} onChange={up('lang')}/><p className="mut">The key is saved only in this browser. Don’t share a copy of this browser profile, and use a server proxy before putting the app online.</p></Card>
+ <button className="btn alt" onClick={()=>{if(sure)setLog([]);setSure(!sure)}}>{sure?'Tap again to erase all history':'Erase history'}</button></>;
+}
+
+function Copilot({cfg,log}){
+ const [open,setO]=useState(false),[m,setM]=useState([]),[x,setX]=useState(''),t=useTask(),end=useRef();
+ useEffect(()=>{end.current?.scrollIntoView({block:'nearest'})},[m]);
+ const send=()=>{if(!x.trim()||t.busy)return;const next=[...m,{role:'user',content:x}];setM(next);setX('');
+  t.run(async()=>{const a=await groq(cfg,[{role:'system',content:`You are Axon, a friendly study copilot. Guide with hints and questions before giving answers. Plain text, ${cfg.lang}. Student's recent misconceptions: ${log.slice(0,5).map(l=>l.misconception).join(', ')}`},...next.slice(-10)]);setM([...next,{role:'assistant',content:a}])})};
+ return <>{open&&<div className="chat"><h3>Axon</h3><div className="msgs">{!m.length&&<p className="mut">Ask me about anything you’re stuck on.</p>}{m.map((v,i)=><div key={i} className={'msg '+(v.role==='user'?'me':'')}>{v.content}</div>)}<div ref={end}/>{t.busy&&<p>Thinking…</p>}{t.err&&<p role="alert">{t.err}</p>}</div>
+ <div className="row" style={{flexWrap:'nowrap'}}><input aria-label="Message Axon" value={x} onChange={e=>setX(e.target.value)} onKeyDown={e=>e.key==='Enter'&&send()}/><button className="btn" onClick={send}>Send</button></div></div>}
+ <button className="fab" aria-label="Axon copilot" onClick={()=>setO(!open)}><Icon d={open?'M6 6l12 12M18 6L6 18':'M4 5h16v11H9l-5 4z'}/></button></>;
+}
+
+function ThemeToggle({theme,setTheme}){
+ const flip=e=>{const n=theme==='dark'?'light':'dark',r=e.currentTarget.getBoundingClientRect(),x=r.left+22,y=r.top+22;
+  const apply=()=>{document.documentElement.dataset.theme=n;setTheme(n)};
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return apply();
+  if(!document.startViewTransition)return apply();
+  document.startViewTransition(()=>ReactDOM.flushSync(apply)).ready.then(()=>document.documentElement.animate({clipPath:[`circle(0 at ${x}px ${y}px)`,`circle(150vmax at ${x}px ${y}px)`]},{duration:900,easing:'ease-in-out',pseudoElement:'::view-transition-new(root)'}))};
+ return <button className="ic" onClick={flip} aria-label="Switch theme"><Icon d={theme==='dark'?'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19':'M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z'}/></button>;
+}
+
+const PAGES={Diagnose,Dashboard,'Misconception journal':Journal,'Learning path':Plan,'Quiz generator':Quiz,Flashcards:Flash,'Explain it back':Teach,'Focus timer':Timer,Settings};
+const Icon=({d})=><svg viewBox="0 0 24 24" aria-hidden="true"><path d={d}/></svg>;
+const ICONS=['M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4 4','M4 20V10M10 20V4M16 20v-7M22 20H2','M5 4h13v16H5zM9 4v16','M5 19c10 0 4-14 14-14M5 17v4M19 3v4','M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2M12 18h.01','M7 7h13v13H7zM4 16V4h12','M4 5h16v11H9l-5 4z','M12 8v5l3 2M12 4a9 9 0 1 0 0 18 9 9 0 0 0 0-18z','M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6'];
+function App(){
+ const [theme,setTheme]=useStore('mt-theme','dark'),[cfg,setCfg]=useStore('mt-cfg',{key:'',model:'openai/gpt-oss-120b',lang:'English'}),[log,setLog]=useStore('mt-log',[]);
+ const [page,setPage]=useState('Diagnose'),[menu,setMenu]=useState(false);
+ useEffect(()=>{document.documentElement.dataset.theme=theme},[theme]);
+ const Page=PAGES[page];
+ return <><header><b><span className="logo"><Icon d="M6 6l6 6 6-6M12 12v7M6 6h.01M18 6h.01M12 19h.01"/></span>Synaptiq</b><ThemeToggle theme={theme} setTheme={setTheme}/><button className={'ic ham'+(menu?' on':'')} aria-label="Menu" aria-expanded={menu} onClick={()=>setMenu(!menu)}><span/><span/><span/></button></header>
+ <nav className={menu?'on':''}><div className="grid">{Object.keys(PAGES).map((p,i)=><button key={p} style={{transitionDelay:menu?150+i*45+'ms':'0ms'}} aria-current={p===page?'page':undefined} onClick={()=>{setPage(p);setMenu(false);scrollTo(0,0)}}><Icon d={ICONS[i]}/>{p}</button>)}</div></nav>
+ <main><Page cfg={cfg} setCfg={setCfg} log={log} setLog={setLog} add={e=>setLog(l=>[e,...l])}/></main><Copilot cfg={cfg} log={log}/></>;
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
