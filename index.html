@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Synaptiq: misconception detector</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2216%22%20fill%3D%22%231f4fbf%22/%3E%3Cpath%20d%3D%22M44%2019C37%2012%2020%2014%2020%2024c0%2011%2024%205%2024%2016%200%2010-17%2012-24%205%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22/%3E%3Ccircle%20cx%3D%2245%22%20cy%3D%2219%22%20r%3D%226%22%20fill%3D%22%23fff%22/%3E%3Ccircle%20cx%3D%2219%22%20cy%3D%2245%22%20r%3D%226%22%20fill%3D%22%23fff%22/%3E%3C/svg%3E">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
@@ -82,8 +83,8 @@ input,textarea,select{padding:13px 14px;border-radius:10px;margin-bottom:18px;tr
 .cols .card>div>.btn{width:100%}
 .empty{display:grid;justify-items:center;text-align:center;gap:6px;padding:32px 8px;color:var(--mut)}.empty svg{width:40px;height:40px;stroke-width:1.3}
 .empty ol{text-align:left;padding-left:20px;margin:10px 0 0}
-@media(min-width:860px){.cols>div{position:sticky;top:80px}}
 @media(max-width:500px){.stats div{padding:12px 10px;font-size:.72rem}.card{padding:18px}}
+.logo,.fab{background:var(--a);color:#fff}:root[data-theme=dark] .logo,:root[data-theme=dark] .fab{color:#000}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -95,15 +96,18 @@ function useStore(k,init){const [v,set]=useState(()=>{try{return JSON.parse(loca
 useEffect(()=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}},[k,v]);return [v,set]}
 
 async function groq(cfg,messages,json){
- if(!cfg.key) throw new Error('Add your Groq API key in Settings (menu, top right).');
- const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+cfg.key},
+ const noKey='Add your Groq API key in Settings (menu, top right).';
+ if(!cfg.key&&location.protocol==='file:') throw new Error(noKey);
+ const r=await fetch(cfg.key?'https://api.groq.com/openai/v1/chat/completions':'/api/chat',{method:'POST',headers:{'Content-Type':'application/json',...(cfg.key&&{Authorization:'Bearer '+cfg.key})},
   body:JSON.stringify({model:cfg.model,messages,reasoning_effort:'low',include_reasoning:false,...(json&&{response_format:{type:'json_object'}})})});
  const d=await r.json().catch(()=>({}));
+ if(!cfg.key&&r.status===404) throw new Error(noKey);
  if(!r.ok) throw new Error(d.error?.message||'Groq request failed ('+r.status+').');
  const t=d.choices[0].message.content; return json?JSON.parse(t):t;
 }
 const ask=(cfg,p,json=true)=>groq(cfg,[{role:'system',content:'You are a careful tutor. Use plain text in '+cfg.lang+'.'+(json?' Reply with JSON only, keys in English.':'')},{role:'user',content:p}],json);
 
+const list=v=>Array.isArray(v)?v:v?[v]:[];
 function useTask(){const [busy,setB]=useState(false),[err,setE]=useState('');
  const run=async f=>{setB(true);setE('');try{await f()}catch(e){setE(e.message)}setB(false)};return {busy,err,run}}
 const Go=({t,onClick,children,off})=><div><button className="btn" disabled={t.busy||off} onClick={onClick}>{t.busy?'Thinking…':children}</button>{t.err&&<p role="alert" style={{color:'var(--a)'}}>{t.err}</p>}</div>;
@@ -126,7 +130,7 @@ function Diagnose({cfg,log,add}){
   <Go t={t} onClick={go} off={!s.q||!s.a}>Diagnose answer</Go></Card>
   <div>{!res&&<Card title="Diagnosis"><div className="empty"><Icon d={ICONS[0]}/><b>{t.busy?'Analysing your reasoning…':'No diagnosis yet'}</b><ol><li>Enter the question and your answer</li><li>Explain your reasoning</li><li>Get the misconception and a fix</li></ol></div></Card>}
   {res&&<><Card kind={res.correct?'fix':'mis'} title={res.correct?'Correct':res.misconception||'Not quite'}><p>{res.evidence}</p><Meter label={'Understanding '+res.score+'%'} value={res.score}/>{!res.correct&&s.sure>70&&<p>You were very sure, so this belief is worth fixing first.</p>}</Card>
-  <Card kind="fix" title="Explanation for you"><p>{res.explanation}</p><p className="mut">{res.analogy}</p><ul>{res.steps?.map((x,i)=><li key={i}>{x}</li>)}</ul></Card>
+  <Card kind="fix" title="Explanation for you"><p>{res.explanation}</p><p className="mut">{res.analogy}</p><ul>{list(res.steps).map((x,i)=><li key={i}>{x}</li>)}</ul></Card>
   <Card title="Try this next"><p>{res.followup}</p><button className="btn alt" onClick={()=>{setS({...s,q:res.followup,a:'',why:''});setR(null);scrollTo(0,0)}}>Answer it</button></Card></>}</div></div></>;
 }
 
@@ -148,15 +152,15 @@ function Journal({log,setLog}){
 }
 
 function Plan({cfg,log}){
- const [p,setP]=useStore('mt-plan',null),t=useTask(),weak=log.filter(l=>!l.correct).map(l=>l.topic+': '+l.misconception).slice(0,10);
- return <><h1>Learning path</h1>{!weak.length?<Empty/>:<Go t={t} onClick={()=>t.run(async()=>setP(await ask(cfg,`Make a 5-day plan fixing: ${weak.join('; ')}. JSON: {"days":[{"title":"","tasks":[""]}]}`)))}>Build my 5-day plan</Go>}
- {p?.days?.map((d,i)=><Card key={i} title={'Day '+(i+1)+': '+d.title}>{d.tasks.map(x=><label key={x} style={{display:'block'}}><input type="checkbox" style={{width:'auto',marginRight:8}}/>{x}</label>)}</Card>)}</>;
+ const [p,setP]=useStore('mt-plan',null),[done,setDone]=useStore('mt-done',{}),t=useTask(),weak=log.filter(l=>!l.correct).map(l=>l.topic+': '+l.misconception).slice(0,10);
+ return <><h1>Learning path</h1>{!weak.length?<Empty/>:<Go t={t} onClick={()=>t.run(async()=>{const n=await ask(cfg,`Make a 5-day plan fixing: ${weak.join('; ')}. JSON: {"days":[{"title":"","tasks":[""]}]}`);setDone({});setP(n)})}>Build my 5-day plan</Go>}
+ {list(p?.days).map((d,i)=><Card key={i} title={'Day '+(i+1)+': '+d.title}>{list(d.tasks).map((x,j)=><label key={i+'-'+j} style={{display:'block'}}><input type="checkbox" checked={!!done[i+'-'+j]} onChange={e=>setDone({...done,[i+'-'+j]:e.target.checked})} style={{width:'auto',marginRight:8}}/>{x}</label>)}</Card>)}</>;
 }
 
 function Quiz({cfg}){
  const [topic,setT]=useState(''),[qs,setQ]=useState([]),[pick,setP]=useState({}),t=useTask();
  return <><h1>Quiz generator</h1><Field label="Topic" value={topic} onChange={e=>setT(e.target.value)}/>
- <Go t={t} off={!topic} onClick={()=>t.run(async()=>{const r=await ask(cfg,`5 multiple-choice questions on ${topic}. Each wrong option reflects a real misconception. JSON: {"questions":[{"q":"","options":[""],"answer":0,"why":["what choosing each option reveals"]}]}`);setP({});setQ(r.questions)})}>Make quiz</Go>
+ <Go t={t} off={!topic} onClick={()=>t.run(async()=>{const r=await ask(cfg,`5 multiple-choice questions on ${topic}. Each wrong option reflects a real misconception. JSON: {"questions":[{"q":"","options":[""],"answer":0,"why":["what choosing each option reveals"]}]}`);setP({});const good=list(r.questions).filter(q=>Array.isArray(q.options));if(!good.length)throw new Error('The quiz came back empty. Try again.');setQ(good)})}>Make quiz</Go>
  {qs.map((x,i)=><Card key={x.q} title={x.q}>{x.options.map((o,j)=><p key={j}><button className="btn alt" style={pick[i]!==undefined&&(j===x.answer?{borderColor:'var(--b)',borderWidth:3}:pick[i]===j?{borderColor:'var(--a)',borderWidth:3}:{})||{}} onClick={()=>pick[i]===undefined&&setP({...pick,[i]:j})}>{o}</button></p>)}{pick[i]!==undefined&&<p>{x.why?.[pick[i]]}</p>}</Card>)}</>;
 }
 
@@ -177,14 +181,14 @@ function Teach({cfg}){
 function Timer(){
  const [s,setS]=useState(1500),[on,setOn]=useState(false);
  useEffect(()=>{if(!on||!s)return;const id=setTimeout(()=>setS(s-1),1000);return()=>clearTimeout(id)},[on,s]);
- return <><h1>Focus timer</h1><Card><h1>{Math.floor(s/60)}:{String(s%60).padStart(2,'0')}</h1><Meter value={1500-s} max={1500}/><div className="row"><button className="btn" onClick={()=>setOn(!on)}>{on?'Pause':'Start'}</button><button className="btn alt" onClick={()=>{setOn(false);setS(1500)}}>Reset</button></div></Card><p className="mut">The timer resets if you leave this page.</p></>;
+ return <><h1>Focus timer</h1><Card><h1>{Math.floor(s/60)}:{String(s%60).padStart(2,'0')}</h1><Meter value={1500-s} max={1500}/><div className="row"><button className="btn" onClick={()=>{if(!s){setS(1500);setOn(true)}else setOn(!on)}}>{on&&s?'Pause':'Start'}</button><button className="btn alt" onClick={()=>{setOn(false);setS(1500)}}>Reset</button></div></Card><p className="mut">The timer resets if you leave this page.</p></>;
 }
 
 function Settings({cfg,setCfg,setLog}){
  const up=k=>e=>setCfg({...cfg,[k]:e.target.value}),[sure,setSure]=useState(false);
- return <><h1>Settings</h1><Card title="Groq connection"><Field label="API key (from console.groq.com)" type="password" value={cfg.key} onChange={up('key')}/>
+ return <><h1>Settings</h1><Card title="Groq connection"><Field label="Your own API key (optional)" type="password" value={cfg.key} onChange={up('key')}/>
  <label>Model<select value={cfg.model} onChange={up('model')}><option>openai/gpt-oss-120b</option><option>openai/gpt-oss-20b</option></select></label>
- <Field label="Reply language" value={cfg.lang} onChange={up('lang')}/><p className="mut">The key is saved only in this browser. Don’t share a copy of this browser profile, and use a server proxy before putting the app online.</p></Card>
+ <Field label="Reply language" value={cfg.lang} onChange={up('lang')}/><p className="mut">Leave the key empty to use the site’s built-in connection. A key entered here is saved only in this browser.</p></Card>
  <button className="btn alt" onClick={()=>{if(sure)setLog([]);setSure(!sure)}}>{sure?'Tap again to erase all history':'Erase history'}</button></>;
 }
 
@@ -192,7 +196,7 @@ function Copilot({cfg,log}){
  const [open,setO]=useState(false),[m,setM]=useState([]),[x,setX]=useState(''),t=useTask(),end=useRef();
  useEffect(()=>{end.current?.scrollIntoView({block:'nearest'})},[m]);
  const send=()=>{if(!x.trim()||t.busy)return;const next=[...m,{role:'user',content:x}];setM(next);setX('');
-  t.run(async()=>{const a=await groq(cfg,[{role:'system',content:`You are Axon, a friendly study copilot. Guide with hints and questions before giving answers. Plain text, ${cfg.lang}. Student's recent misconceptions: ${log.slice(0,5).map(l=>l.misconception).join(', ')}`},...next.slice(-10)]);setM([...next,{role:'assistant',content:a}])})};
+  t.run(async()=>{const a=await groq(cfg,[{role:'system',content:`You are Axon, a friendly study copilot. Guide with hints and questions before giving answers. Plain text, ${cfg.lang}. Student's recent misconceptions: ${log.slice(0,5).map(l=>l.misconception).join(', ')}`},...next.slice(-6).map(v=>({...v,content:v.content.slice(0,2000)}))]);setM([...next,{role:'assistant',content:a}])})};
  return <>{open&&<div className="chat"><h3>Axon</h3><div className="msgs">{!m.length&&<p className="mut">Ask me about anything you’re stuck on.</p>}{m.map((v,i)=><div key={i} className={'msg '+(v.role==='user'?'me':'')}>{v.content}</div>)}<div ref={end}/>{t.busy&&<p>Thinking…</p>}{t.err&&<p role="alert">{t.err}</p>}</div>
  <div className="row" style={{flexWrap:'nowrap'}}><input aria-label="Message Axon" value={x} onChange={e=>setX(e.target.value)} onKeyDown={e=>e.key==='Enter'&&send()}/><button className="btn" onClick={send}>Send</button></div></div>}
  <button className="fab" aria-label="Axon copilot" onClick={()=>setO(!open)}><Icon d={open?'M6 6l12 12M18 6L6 18':'M4 5h16v11H9l-5 4z'}/></button></>;
@@ -215,7 +219,7 @@ function App(){
  const [page,setPage]=useState('Diagnose'),[menu,setMenu]=useState(false);
  useEffect(()=>{document.documentElement.dataset.theme=theme},[theme]);
  const Page=PAGES[page];
- return <><header><b><span className="logo"><Icon d="M6 6l6 6 6-6M12 12v7M6 6h.01M18 6h.01M12 19h.01"/></span>Synaptiq</b><ThemeToggle theme={theme} setTheme={setTheme}/><button className={'ic ham'+(menu?' on':'')} aria-label="Menu" aria-expanded={menu} onClick={()=>setMenu(!menu)}><span/><span/><span/></button></header>
+ return <><header><b><img src={document.querySelector('link[rel=icon]').href} width="32" height="32" alt=""/>Synaptiq</b><ThemeToggle theme={theme} setTheme={setTheme}/><button className={'ic ham'+(menu?' on':'')} aria-label="Menu" aria-expanded={menu} onClick={()=>setMenu(!menu)}><span/><span/><span/></button></header>
  <nav className={menu?'on':''}><div className="grid">{Object.keys(PAGES).map((p,i)=><button key={p} style={{transitionDelay:menu?150+i*45+'ms':'0ms'}} aria-current={p===page?'page':undefined} onClick={()=>{setPage(p);setMenu(false);scrollTo(0,0)}}><Icon d={ICONS[i]}/>{p}</button>)}</div></nav>
  <main><Page cfg={cfg} setCfg={setCfg} log={log} setLog={setLog} add={e=>setLog(l=>[e,...l])}/></main><Copilot cfg={cfg} log={log}/></>;
 }
